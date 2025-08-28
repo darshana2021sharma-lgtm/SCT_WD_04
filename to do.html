@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Basic To-Do App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f7fa;
+      margin: 0;
+      padding: 0;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: 30px auto;
+      padding: 20px;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      text-align: center;
+    }
+
+    input, textarea, select, button {
+      padding: 10px;
+      margin: 5px 0;
+      font-size: 1rem;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .task-list {
+      margin-top: 20px;
+    }
+
+    .task {
+      padding: 15px;
+      border-bottom: 1px solid #eee;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .task.completed .task-info {
+      text-decoration: line-through;
+      color: gray;
+    }
+
+    .task-info {
+      flex-grow: 1;
+    }
+
+    .task-actions button {
+      margin-left: 10px;
+    }
+
+    .list-select {
+      margin-top: 20px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .due {
+      font-size: 0.9rem;
+      color: #888;
+    }
+
+    .list-title {
+      margin-top: 30px;
+      font-weight: bold;
+      border-bottom: 2px solid #007bff;
+      padding-bottom: 5px;
+      color: #007bff;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>To-Do List App</h2>
+
+  <div>
+    <input type="text" id="newListInput" placeholder="New List Name">
+    <button onclick="addList()">Create List</button>
+  </div>
+
+  <div class="list-select">
+    <select id="listSelector" onchange="switchList()">
+      <!-- dynamically filled -->
+    </select>
+  </div>
+
+  <div id="taskForm">
+    <input type="text" id="taskTitle" placeholder="Task Title">
+    <textarea id="taskDescription" rows="2" placeholder="Task Description"></textarea>
+    <input type="datetime-local" id="taskDue">
+    <button onclick="addTask()">Add Task</button>
+  </div>
+
+  <div class="task-list" id="taskList">
+    <!-- Tasks go here -->
+  </div>
+</div>
+
+<script>
+  let todoData = JSON.parse(localStorage.getItem('todoData')) || {};
+  let currentList = Object.keys(todoData)[0] || 'Default';
+
+  if (!todoData[currentList]) {
+    todoData[currentList] = [];
+  }
+
+  const listSelector = document.getElementById('listSelector');
+  const taskList = document.getElementById('taskList');
+
+  function saveData() {
+    localStorage.setItem('todoData', JSON.stringify(todoData));
+  }
+
+  function renderLists() {
+    listSelector.innerHTML = '';
+    Object.keys(todoData).forEach(list => {
+      const option = document.createElement('option');
+      option.value = list;
+      option.textContent = list;
+      if (list === currentList) option.selected = true;
+      listSelector.appendChild(option);
+    });
+  }
+
+  function switchList() {
+    currentList = listSelector.value;
+    renderTasks();
+  }
+
+  function addList() {
+    const newList = document.getElementById('newListInput').value.trim();
+    if (newList && !todoData[newList]) {
+      todoData[newList] = [];
+      currentList = newList;
+      renderLists();
+      renderTasks();
+      saveData();
+    }
+    document.getElementById('newListInput').value = '';
+  }
+
+  function addTask() {
+    const title = document.getElementById('taskTitle').value.trim();
+    const description = document.getElementById('taskDescription').value.trim();
+    const due = document.getElementById('taskDue').value;
+
+    if (!title) return alert("Task title is required.");
+
+    const task = {
+      id: Date.now(),
+      title,
+      description,
+      due,
+      completed: false
+    };
+
+    todoData[currentList].push(task);
+    saveData();
+    renderTasks();
+
+    // Clear input fields
+    document.getElementById('taskTitle').value = '';
+    document.getElementById('taskDescription').value = '';
+    document.getElementById('taskDue').value = '';
+  }
+
+  function renderTasks() {
+    taskList.innerHTML = `<div class="list-title">${currentList} Tasks</div>`;
+    todoData[currentList].forEach(task => {
+      const taskEl = document.createElement('div');
+      taskEl.className = 'task' + (task.completed ? ' completed' : '');
+      taskEl.innerHTML = `
+        <div class="task-info">
+          <strong>${task.title}</strong><br>
+          <span>${task.description}</span><br>
+          <span class="due">${task.due ? 'Due: ' + new Date(task.due).toLocaleString() : ''}</span>
+        </div>
+        <div class="task-actions">
+          <button onclick="toggleComplete(${task.id})">${task.completed ? 'Undo' : 'Done'}</button>
+          <button onclick="editTask(${task.id})">Edit</button>
+          <button onclick="deleteTask(${task.id})">Delete</button>
+        </div>
+      `;
+      taskList.appendChild(taskEl);
+    });
+  }
+
+  function toggleComplete(id) {
+    const task = todoData[currentList].find(t => t.id === id);
+    task.completed = !task.completed;
+    saveData();
+    renderTasks();
+  }
+
+  function deleteTask(id) {
+    todoData[currentList] = todoData[currentList].filter(t => t.id !== id);
+    saveData();
+    renderTasks();
+  }
+
+  function editTask(id) {
+    const task = todoData[currentList].find(t => t.id === id);
+    const newTitle = prompt("Edit Title:", task.title);
+    const newDesc = prompt("Edit Description:", task.description);
+    const newDue = prompt("Edit Due Date (yyyy-mm-ddThh:mm):", task.due);
+
+    if (newTitle !== null) task.title = newTitle.trim();
+    if (newDesc !== null) task.description = newDesc.trim();
+    if (newDue !== null) task.due = newDue;
+
+    saveData();
+    renderTasks();
+  }
+
+  // Initial Load
+  renderLists();
+  renderTasks();
+</script>
+
+</body>
+</html>
